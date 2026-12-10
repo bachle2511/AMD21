@@ -1,0 +1,39 @@
+# Visual Studio and generated .NET output
+.vs/
+*.user
+*.rsuser
+*.suo
+*.userosscache
+*.sln.docstates
+[Bb]in/
+[Oo]bj/
+artifacts/
+TestResults/
+*.trx
+.verification/
+*.log
+*.sarif
+
+# Local configuration, credentials and database files
+.env
+.env.*
+!.env.example
+secrets.json
+appsettings.Local.json
+appsettings.*.Local.json
+*.pfx
+*.p12
+*.pem
+*.key
+*.publishsettings
+.data-protection/
+DataProtection-Keys/
+*.mdf
+*.ndf
+*.ldf
+*.bak
+*.trn
+*.bacpac
+
+# Course material distributed by the university
+/Documents/

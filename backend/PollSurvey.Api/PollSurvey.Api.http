@@ -1,0 +1,214 @@
+@PollSurveyApiHttps = https://localhost:7234
+
+# @name createPoll
+POST {{PollSurveyApiHttps}}/polls
+Content-Type: application/json
+Accept: application/json
+Origin: {{PollSurveyApiHttps}}
+
+{
+  "question": "Which day works best for the demo?",
+  "options": ["Friday", "Saturday"]
+}
+
+###
+
+# @name openPoll
+GET {{PollSurveyApiHttps}}/polls/{{createPoll.response.body.$.code}}
+Accept: application/json
+
+###
+
+GET {{PollSurveyApiHttps}}/polls/{{createPoll.response.body.$.code}}/results
+Accept: application/json
+
+###
+
+# Đặt giá trị __Host-poll-voter từ response của openPoll vào .env cục bộ.
+# Gửi lần đầu nhận 200. Gửi lại với cùng cookie nhận 409.
+POST {{PollSurveyApiHttps}}/polls/{{createPoll.response.body.$.code}}/vote
+Content-Type: application/json
+Accept: application/json
+Origin: {{PollSurveyApiHttps}}
+Cookie: __Host-poll-voter={{$dotenv POLL_VOTER_COOKIE}}
+
+{
+  "optionNumber": 1
+}
+
+###
+
+# Lấy giá trị poll-creator từ response của createPoll và dùng .env cục bộ.
+# Gửi lặp với cùng cookie creator vẫn nhận 204.
+PUT {{PollSurveyApiHttps}}/polls/{{createPoll.response.body.$.code}}/closure
+Origin: {{PollSurveyApiHttps}}
+Cookie: poll-creator={{$dotenv POLL_CREATOR_COOKIE}}
+
+###
+
+# @name createExpiringPoll
+POST {{PollSurveyApiHttps}}/polls
+Content-Type: application/json
+Accept: application/json
+Origin: {{PollSurveyApiHttps}}
+
+{
+  "question": "Which day works best for the demo?",
+  "options": ["Friday", "Saturday"],
+  "expiresAtUtc": "{{$datetime iso8601 1 m}}"
+}
+
+###
+
+# @name openExpiringPoll
+GET {{PollSurveyApiHttps}}/polls/{{createExpiringPoll.response.body.$.code}}
+Accept: application/json
+
+###
+
+# Đặt cookie voter của openExpiringPoll vào .env cục bộ trước khi gửi.
+# Trước hạn, phiếu hợp lệ đầu tiên trả 200. Từ thời điểm hết hạn, API trả 409 poll_closed.
+POST {{PollSurveyApiHttps}}/polls/{{createExpiringPoll.response.body.$.code}}/vote
+Content-Type: application/json
+Accept: application/json
+Origin: {{PollSurveyApiHttps}}
+Cookie: __Host-poll-voter={{$dotenv POLL_VOTER_COOKIE}}
+
+{"optionNumber": 2}
+
+###
+
+GET {{PollSurveyApiHttps}}/polls/{{createExpiringPoll.response.body.$.code}}/results
+Accept: application/json
+
+###
+
+# Hạn trong quá khứ trả 400 với errors.expiresAtUtc.
+POST {{PollSurveyApiHttps}}/polls
+Content-Type: application/json
+Origin: {{PollSurveyApiHttps}}
+
+{
+  "question": "Reject a past deadline",
+  "options": ["Friday", "Saturday"],
+  "expiresAtUtc": "{{$datetime iso8601 -1 m}}"
+}
+
+###
+
+# @name createYesNoPoll
+POST {{PollSurveyApiHttps}}/polls
+Content-Type: application/json
+Origin: {{PollSurveyApiHttps}}
+
+{"question":"Ship this feature?","questionType":"yesNo"}
+
+###
+
+GET {{PollSurveyApiHttps}}/polls/{{createYesNoPoll.response.body.$.code}}
+
+###
+
+# Dùng cookie từ lượt GET. 1 = Yes, 2 = No.
+POST {{PollSurveyApiHttps}}/polls/{{createYesNoPoll.response.body.$.code}}/vote
+Content-Type: application/json
+Origin: {{PollSurveyApiHttps}}
+Cookie: __Host-poll-voter={{$dotenv POLL_VOTER_COOKIE}}
+
+{"optionNumber":1}
+
+###
+
+GET {{PollSurveyApiHttps}}/polls/{{createYesNoPoll.response.body.$.code}}/results
+
+###
+
+# @name createRatingPoll
+POST {{PollSurveyApiHttps}}/polls
+Content-Type: application/json
+Origin: {{PollSurveyApiHttps}}
+
+{"question":"Rate the demo","questionType":"rating"}
+
+###
+
+GET {{PollSurveyApiHttps}}/polls/{{createRatingPoll.response.body.$.code}}
+
+###
+
+POST {{PollSurveyApiHttps}}/polls/{{createRatingPoll.response.body.$.code}}/vote
+Content-Type: application/json
+Origin: {{PollSurveyApiHttps}}
+Cookie: __Host-poll-voter={{$dotenv POLL_VOTER_COOKIE}}
+
+{"optionNumber":3}
+
+###
+
+GET {{PollSurveyApiHttps}}/polls/{{createRatingPoll.response.body.$.code}}/results
+
+###
+
+# @name createOpenTextPoll
+POST {{PollSurveyApiHttps}}/polls
+Content-Type: application/json
+Origin: {{PollSurveyApiHttps}}
+
+{"question":"What could we improve?","questionType":"openText"}
+
+###
+
+GET {{PollSurveyApiHttps}}/polls/{{createOpenTextPoll.response.body.$.code}}
+
+###
+
+POST {{PollSurveyApiHttps}}/polls/{{createOpenTextPoll.response.body.$.code}}/responses
+Content-Type: application/json
+Origin: {{PollSurveyApiHttps}}
+Cookie: __Host-poll-voter={{$dotenv POLL_VOTER_COOKIE}}
+
+{"answer":"Add a dark mode."}
+
+###
+
+GET {{PollSurveyApiHttps}}/polls/{{createOpenTextPoll.response.body.$.code}}/results
+
+###
+
+# Dùng cookie creator từ createOpenTextPoll. Thêm after=<nextCursor> nếu có trang kế tiếp.
+GET {{PollSurveyApiHttps}}/polls/{{createOpenTextPoll.response.body.$.code}}/responses?limit=20
+Cookie: poll-creator={{$dotenv POLL_CREATOR_COOKIE}}
+
+###
+
+# Đặt cookie creator của createPoll vào .env cục bộ. Mặc định API lấy 24 giờ gần đây.
+# @name analyticsDefault
+GET {{PollSurveyApiHttps}}/polls/{{createPoll.response.body.$.code}}/analytics
+Accept: application/json
+Cookie: poll-creator={{$dotenv POLL_CREATOR_COOKIE}}
+
+###
+
+# Chỉ có from thì to là giờ UTC server. Gửi trong vòng 60 phút sau lượt vote mẫu.
+# @name analyticsFrom
+GET {{PollSurveyApiHttps}}/polls/{{createPoll.response.body.$.code}}/analytics?from={{$datetime iso8601 -60 m}}
+Accept: application/json
+Cookie: poll-creator={{$dotenv POLL_CREATOR_COOKIE}}
+
+###
+
+# Hai mốc bằng nhau trả 400 invalid_time_range.
+# @name analyticsInvalidRange
+GET {{PollSurveyApiHttps}}/polls/{{createPoll.response.body.$.code}}/analytics?from=2030-06-01T08:00:00Z&to=2030-06-01T08:00:00Z
+Accept: application/json
+Cookie: poll-creator={{$dotenv POLL_CREATOR_COOKIE}}
+
+###
+
+# Dùng cookie creator của createOpenTextPoll. API trả 409 question_type_mismatch.
+# @name analyticsOpenText
+GET {{PollSurveyApiHttps}}/polls/{{createOpenTextPoll.response.body.$.code}}/analytics
+Accept: application/json
+Cookie: poll-creator={{$dotenv POLL_CREATOR_COOKIE}}
+
+###
