@@ -1,0 +1,78 @@
+services:
+  db:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    container_name: pollpulse-sqlserver
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_PID: Developer
+      MSSQL_SA_PASSWORD: ${SQLSERVER_SA_PASSWORD:?Set SQLSERVER_SA_PASSWORD in .env}
+    ports:
+      - "127.0.0.1:1433:1433"
+    volumes:
+      - pollpulse-sql-data:/var/opt/mssql
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c '</dev/tcp/127.0.0.1/1433'"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+      start_period: 25s
+    networks:
+      - pollpulse
+
+  api:
+    image: pollpulse-api:local
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: pollpulse-api
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ASPNETCORE_URLS: http://+:8080
+      ConnectionStrings__PollSurvey: "Server=db,1433;Database=PollSurvey;User Id=sa;Password=${SQLSERVER_SA_PASSWORD};Encrypt=True;TrustServerCertificate=True;Connect Timeout=30"
+      Database__ApplyMigrationsOnStartup: "true"
+      DataProtection__KeyRingPath: /var/dpkeys
+      PublicUrls__FrontendBaseUrl: http://localhost:62520
+      FrontendCompatibility__AllowedOrigins__0: http://localhost:62520
+      FrontendCompatibility__AllowedOrigins__1: http://127.0.0.1:62520
+    ports:
+      - "127.0.0.1:5000:8080"
+    volumes:
+      - pollpulse-dp-keys:/var/dpkeys
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8080/health/ready"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 60s
+    networks:
+      - pollpulse
+
+  frontend:
+    image: pollpulse-frontend:local
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: pollpulse-frontend
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:62520:80"
+    networks:
+      - pollpulse
+
+networks:
+  pollpulse:
+    name: pollpulse-local
+    ipam:
+      config:
+        - subnet: 172.30.0.0/24
+
+volumes:
+  pollpulse-sql-data:
+  pollpulse-dp-keys:

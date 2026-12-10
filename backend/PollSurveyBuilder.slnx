@@ -1,0 +1,7 @@
+<Solution>
+  <Project Path="PollSurvey.Api/PollSurvey.Api.csproj" />
+  <Folder Name="/tests/">
+    <Project Path="tests/PollSurvey.IntegrationTests/PollSurvey.IntegrationTests.csproj" />
+    <Project Path="tests/PollSurvey.UnitTests/PollSurvey.UnitTests.csproj" />
+  </Folder>
+</Solution>

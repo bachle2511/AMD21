@@ -1,0 +1,37 @@
+# AMD201 – Poll & Survey Builder
+
+## Phạm vi và trạng thái
+
+- Topic 02 của AMD201. Phạm vi phụ trách là backend và cơ sở dữ liệu. Mục tiêu Distinction 9–10.
+- Solution `PollSurveyBuilder.slnx` có project `PollSurvey.Api`, ASP.NET Core Web API dùng controller và target `net10.0`.
+- Kiến trúc phân lớp, SQL Server, EF Core, SignalR, xUnit, ERD bốn bảng và dashboard analytics đã được duyệt. Dùng SQL Server LocalDB cho Windows dev. Đọc kết nối từ `ConnectionStrings__PollSurvey` khi cấu hình SQL Server ngoài môi trường dev.
+- Phase 1–6 đã được duyệt. Phase 7 đã kiểm chứng tám endpoint qua HTTPS/WSS với SQL Server LocalDB cô lập và chuẩn bị bàn giao. Build có 0 lỗi và 0 cảnh báo. 104 unit tests và 116 integration tests đạt, với 0 thất bại và 0 bỏ qua. SPA production, Docker, workflow và triển khai cần minh chứng riêng trước khi đánh dấu hoàn thành. [Review backend](docs/final-backend-review.md) · [Ma trận truy vết](docs/requirements-traceability.md)
+- Bảo toàn code và các thay đổi của thành viên khác. Xin phê duyệt trước khi cài phần mềm hệ thống hoặc chạy lệnh có tính phá hủy. Chỉ push code, tạo hoặc kết nối remote, hoặc triển khai khi người dùng đã phê duyệt hành động đó.
+
+## Nguồn yêu cầu và tiêu chí hoàn thành
+
+- Ưu tiên AMD201 Assignment Brief trong `Documents/`. Đọc mục Topic 02, Shared Requirements, Deliverables và Assessment Criteria khi điều chỉnh phạm vi. Bài giảng và template hỗ trợ thiết kế, trình bày và báo cáo.
+- Pass 5–6,5 yêu cầu đủ tính năng core chạy end-to-end. Tạo một câu hỏi có tối đa 6 lựa chọn và trả mã ngắn duy nhất cùng link chia sẻ. Mở poll theo mã, bỏ một phiếu mỗi session cookie hoặc browser fingerprint và cho người bỏ phiếu dùng ứng dụng không cần đăng nhập. Chỉ creator được đóng poll. Lưu poll và vote trong cơ sở dữ liệu quan hệ, trả số phiếu và tỷ lệ, dùng SignalR WebSocket để cập nhật biểu đồ kết quả trực tiếp.
+- Giữ bốn route bắt buộc `POST /polls`, `GET /polls/{code}`, `POST /polls/{code}/vote` và `GET /polls/{code}/results`. Dùng quy ước REST và mã HTTP thích hợp. Bổ sung route đóng poll sau khi thống nhất hợp đồng API.
+- Phối hợp để Vue hoặc React SPA có form tạo poll, trang bỏ phiếu và trang kết quả với biểu đồ cột động. Unit test phải bao phủ logic nghiệp vụ cốt lõi. Cần Dockerfile và GitHub Actions để mỗi push lên `main` tự build image, đẩy image thành công lên registry và tự triển khai lên PaaS.
+- Merit 7–8,5 tích lũy từ Pass. Topic 02 có đúng hai nhóm tính năng Merit cần hoàn thành. Cho creator đặt hạn, tự chặn bỏ phiếu khi hết hạn và hiện banner tổng kết. Hỗ trợ yes/no, rating 1–5 sao và câu trả lời mở được lưu riêng khỏi số phiếu. Thêm integration tests, lint hoặc static analysis trong CI/CD, Docker multi-stage và giải thích đánh đổi thiết kế khi thuyết trình.
+- Distinction 9–10 tích lũy từ Merit và yêu cầu ít nhất một tính năng Distinction. Phạm vi đã chọn là dashboard cho creator với số phiếu theo thời gian dạng biểu đồ đường, phút cao điểm và xu hướng lựa chọn dẫn đầu. Anonymous Q&A là một lựa chọn khác trong Brief. Cần giải thích lý do của các quyết định kiến trúc, mã nguồn rõ ràng và README đủ để người khác tự chạy dự án.
+- Nhóm tối đa 3 thành viên. Nộp repo gồm source, Dockerfile, workflow và README có mô tả, cách chạy, kiến trúc và URL live. Slide và thuyết trình nhóm chiếm 70%, gồm demo live, kiến trúc, live push kích hoạt deploy, code walkthrough và thử thách kỹ thuật. Mỗi thành viên đều trình bày. Báo cáo cá nhân chiếm 30%, tối thiểu 500 từ, có đóng góp cá nhân, cách xử lý thử thách, bài học và đánh giá trung thực từng thành viên. Theo Brief, ứng dụng không chạy hoặc chưa deploy bị giới hạn tối đa 4 điểm.
+
+## Quy tắc kỹ thuật
+
+- Dùng tên tiếng Anh cho code, schema, DTO và test. Giữ controller mỏng, tách xử lý nghiệp vụ và truy cập dữ liệu, dùng DI và áp dụng SOLID khi làm code rõ hơn.
+- Kiểm tra đầu vào bằng DTO và quy tắc nghiệp vụ. Dùng truy cập DB bất đồng bộ với cancellation khi phù hợp. Dùng khóa, chỉ mục, constraint và transaction để giữ toàn vẹn dữ liệu khi request đến đồng thời hoặc được retry.
+- Giữ bí mật trong môi trường cấu hình thích hợp. Tránh đưa mật khẩu, connection credentials, cookie hoặc token bí mật vào repo, URL, JSON, log hay dữ liệu minh họa.
+- Ghi rõ contract tích hợp cho frontend và triển khai, gồm JSON, mã HTTP, cookie, SignalR, cấu hình, migration và cách kiểm chứng. Chỉ báo cáo kết quả test/build/deploy thực sự quan sát được.
+
+## Kiến trúc được duyệt và phạm vi các phase sau
+
+- Một ASP.NET Core Web API deployable dùng Controller, Application Service, EF Core DbContext và SignalR Hub. Dùng OpenAPI cho contract, xUnit cho test, Docker multi-stage và GitHub Actions cho CI/CD.
+- SQL Server có bốn bảng `Polls`, `PollOptions`, `Votes` và `OpenTextResponses`. `Votes` dùng cho ba loại có lựa chọn. `OpenTextResponses` lưu câu trả lời riêng, một phản hồi mỗi phiên mỗi poll, chỉ creator được đọc nội dung qua phân trang theo ID. Kết quả và SignalR công khai chỉ đưa ra `responseCount`. Vote, trả lời văn bản, expiry và close dùng cùng khóa theo poll và ghi revision trong transaction.
+- Cookie phiên voter và cookie creator có mục đích riêng. Kiểm tra origin cho thao tác ghi và dùng cùng khóa SQL Server theo poll cho vote, đóng thủ công và ghi nhận đóng do hết hạn. Revision tăng một lần cho mỗi phiếu hoặc mỗi lần chuyển sang trạng thái đã đóng. Dùng LocalDB riêng cho kiểm thử và giữ nguyên migration đã áp dụng.
+- `expiresAtUtc` tùy chọn, chuẩn hóa UTC tới mili giây. Server từ chối vote ngay khi `now >= expiresAtUtc`. Worker xử lý poll quá hạn ngay khi khởi động rồi kiểm tra theo chu kỳ cấu hình. Đóng do hết hạn lưu `ClosedAtUtc = ExpiresAtUtc` để giữ nguyên lý do và thời điểm có hiệu lực.
+- Hub `/hubs/polls` cung cấp kết quả công khai. Dùng `JoinPoll` và `LeavePoll` với mã poll chuẩn hóa. Chỉ gửi `ResultsUpdated` sau khi vote, đóng thủ công hoặc tự đóng đã commit. Frontend bỏ snapshot cũ, gọi REST khi bộ đếm về 0 hoặc sau khi join lại lúc reconnect, rồi dùng trạng thái từ server để hiển thị banner tổng kết. Ghi nhận rõ transport khi báo cáo kiểm thử.
+- `GET /polls/{code}/analytics` dùng cookie creator qua HTTPS cho ba loại có lựa chọn. Cửa sổ `[from, to)` chuẩn hóa UTC, mặc định 24 giờ và tối đa 7 ngày. Tính phút cao điểm với ưu tiên phút sớm hơn khi hòa và lựa chọn dẫn đầu với ưu tiên số lựa chọn nhỏ hơn khi hòa. Đọc `Revision`, trạng thái và aggregate SQL trong một transaction dưới khóa đọc cùng hàng poll. Analytics dùng `Votes`, `PollOptions` và index thời gian hiện có. Frontend nhận `ResultsUpdated` công khai rồi đọc lại analytics qua REST có debounce và đúng quyền creator. [Hợp đồng và tích hợp](docs/analytics-dashboard.md)
+- Integration tests mặc định dùng LocalDB hoặc dùng server thử nghiệm từ `POLLSURVEY_TEST_CONNECTION_STRING`. Luôn chọn catalog cô lập ngẫu nhiên. Khi tích hợp cloud, đưa backend và SPA ra cùng origin, chỉ xử lý forwarded headers từ IP last hop xác định và giữ public Host. Gắn key ring ngoài container qua `DataProtection__KeyRingPath` và bảo vệ dữ liệu lưu. Kiểm tra `/health/live`, `/health/ready` và WSS trên nền tảng đích sau khi được duyệt. [Bàn giao frontend](docs/frontend-handover.md) · [Chuẩn bị triển khai](docs/production-readiness.md)
+- Frontend ZIP đã thống nhất dùng `/api/polls` với header `X-Voter-Token` và `X-Creator-Token` khi chạy khác origin. Chỉ `POST /api/polls` trả credential creator cho phiên tạo poll theo hợp đồng tương thích. CORS và SignalR dùng danh sách origin cấu hình rõ ràng. Backend lưu hash và giữ API cookie hiện có. [Hợp đồng frontend ZIP](API_CONTRACT.md)

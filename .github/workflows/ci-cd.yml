@@ -1,0 +1,133 @@
+name: PollPulse Phase 9 CI/CD
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  frontend:
+    name: Frontend lint and production build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package.json
+      - name: Install dependencies
+        working-directory: frontend
+        run: npm install
+      - name: ESLint
+        working-directory: frontend
+        run: npm run lint
+      - name: Vite production build
+        working-directory: frontend
+        run: npm run build
+
+  backend:
+    name: .NET 10 build and tests (SQL Server)
+    runs-on: ubuntu-latest
+    services:
+      sqlserver:
+        image: mcr.microsoft.com/mssql/server:2022-latest
+        env:
+          ACCEPT_EULA: "Y"
+          MSSQL_PID: Developer
+          MSSQL_SA_PASSWORD: "PollPulse_CI_2026!"
+        ports:
+          - 1433:1433
+        options: >-
+          --health-cmd "bash -c '</dev/tcp/127.0.0.1/1433'"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 30
+          --health-start-period 30s
+    env:
+      POLLSURVEY_TEST_CONNECTION_STRING: "Server=127.0.0.1,1433;Database=master;User Id=sa;Password=PollPulse_CI_2026!;Encrypt=True;TrustServerCertificate=True;Connect Timeout=30"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+      - name: Restore
+        working-directory: backend
+        run: dotnet restore PollSurveyBuilder.slnx
+      - name: Build
+        working-directory: backend
+        run: dotnet build PollSurveyBuilder.slnx --configuration Release --no-restore
+      - name: Unit and integration tests
+        working-directory: backend
+        run: dotnet test PollSurveyBuilder.slnx --configuration Release --no-build --verbosity normal
+
+  publish-images:
+    name: Build and publish container images
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [frontend, backend]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Normalize image owner
+        id: owner
+        shell: bash
+        run: echo "value=$(echo '${{ github.repository_owner }}' | tr '[:upper:]' '[:lower:]')" >> "$GITHUB_OUTPUT"
+      - uses: docker/setup-buildx-action@v3
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Build and push API
+        uses: docker/build-push-action@v6
+        with:
+          context: ./backend
+          file: ./backend/Dockerfile
+          push: true
+          tags: |
+            ghcr.io/${{ steps.owner.outputs.value }}/pollpulse-api:latest
+            ghcr.io/${{ steps.owner.outputs.value }}/pollpulse-api:${{ github.sha }}
+      - name: Build and push frontend
+        uses: docker/build-push-action@v6
+        with:
+          context: ./frontend
+          file: ./frontend/Dockerfile
+          push: true
+          tags: |
+            ghcr.io/${{ steps.owner.outputs.value }}/pollpulse-frontend:latest
+            ghcr.io/${{ steps.owner.outputs.value }}/pollpulse-frontend:${{ github.sha }}
+
+  deploy:
+    # Continuous deployment: after the images are on GHCR, ask Render to redeploy.
+    # Create two Render "Web Service (Existing Image)" services that use
+    # ghcr.io/<owner>/pollpulse-api:latest and ghcr.io/<owner>/pollpulse-frontend:latest,
+    # then add each service's Deploy Hook URL as a repository secret:
+    #   RENDER_API_DEPLOY_HOOK, RENDER_FRONTEND_DEPLOY_HOOK
+    name: Deploy to Render (PaaS)
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [publish-images]
+    runs-on: ubuntu-latest
+    environment: production
+    env:
+      API_HOOK: ${{ secrets.RENDER_API_DEPLOY_HOOK }}
+      FRONTEND_HOOK: ${{ secrets.RENDER_FRONTEND_DEPLOY_HOOK }}
+      IMAGE_TAG: ${{ github.sha }}
+    steps:
+      - name: Trigger Render deploys
+        shell: bash
+        run: |
+          if [ -z "$API_HOOK" ] || [ -z "$FRONTEND_HOOK" ]; then
+            echo "::error::Set RENDER_API_DEPLOY_HOOK and RENDER_FRONTEND_DEPLOY_HOOK repository secrets."
+            exit 1
+          fi
+          # Deploy the exact images built by this commit (imgURL override).
+          OWNER=$(echo '${{ github.repository_owner }}' | tr '[:upper:]' '[:lower:]')
+          curl -fsS -X POST "${API_HOOK}&imgURL=ghcr.io/${OWNER}/pollpulse-api:${IMAGE_TAG}"
+          curl -fsS -X POST "${FRONTEND_HOOK}&imgURL=ghcr.io/${OWNER}/pollpulse-frontend:${IMAGE_TAG}"
+          echo "Render deploys triggered for ${IMAGE_TAG}"
