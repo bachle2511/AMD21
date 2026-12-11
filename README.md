@@ -213,7 +213,27 @@ GitHub Actions (`.github/workflows/ci-cd.yml`) runs:
 - Unit and SQL Server integration tests against a SQL Server service container.
 - On push to `main`, builds and pushes `pollpulse-api` and `pollpulse-frontend` images to GHCR using `GITHUB_TOKEN`.
 
-This project is configured for **local deployment**. The workflow publishes images but does not deploy to a remote host. To use the published images on another machine, pull the matching GHCR tags and adapt the Compose image references and environment values.
+The workflow uses two Render Deploy Hooks to deploy the images published for the commit on `main`. Store the API and frontend hooks as `RENDER_API_DEPLOY_HOOK` and `RENDER_FRONTEND_DEPLOY_HOOK` in GitHub Actions Secrets.
+
+### Render service configuration
+
+Create an image-backed Private Service for the API and an image-backed Web Service for the frontend in the same workspace and region. The API uses the AWS RDS connection string supplied by `ConnectionStrings__PollSurvey` with encrypted connections and certificate validation. Set `ASPNETCORE_ENVIRONMENT=Production` and apply database migrations before releasing the API.
+
+Issue a server certificate with the API's Render internal hostname in its DNS SAN. Add its certificate and private key as Render Secret Files for the API. Add the issuing CA certificate as a Secret File for the frontend. Store private keys outside the repository.
+
+| Service | Environment variable | Value |
+| --- | --- | --- |
+| API | `ASPNETCORE_URLS` | `https://0.0.0.0:10000` |
+| API | `Kestrel__Certificates__Default__Path` | `/etc/secrets/pollpulse-api.crt` |
+| API | `Kestrel__Certificates__Default__KeyPath` | `/etc/secrets/pollpulse-api.key` |
+| API | `PublicUrls__FrontendBaseUrl` | Public HTTPS URL of the frontend |
+| Frontend | `PORT` | `80` |
+| Frontend | `POLLPULSE_API_UPSTREAM` | `https://<api-internal-hostname>:10000` |
+| Frontend | `POLLPULSE_API_CA` | `/etc/secrets/pollpulse-internal-ca.crt` |
+
+The frontend container renders its Nginx configuration at startup. Local Compose uses `http://api:8080` by default. Render uses the HTTPS upstream and validates the API certificate. Nginx preserves the public origin for browser requests and forwards WebSocket upgrades for SignalR.
+
+After deployment, create a poll on the public frontend. Vote from a second browser and verify the results update without reloading.
 
 ## 10. Existing backend routes
 
