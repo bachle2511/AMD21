@@ -97,19 +97,24 @@ public static class PollValidator
 
         foreach (var imageUrl in imageUrls)
         {
-            if (!string.IsNullOrWhiteSpace(imageUrl) && !IsHttpsImageUrl(imageUrl.Trim()))
+            if (!string.IsNullOrWhiteSpace(imageUrl) && !IsAllowedImageUrl(imageUrl.Trim()))
             {
                 errors["optionImageUrls"] =
-                    [$"Image links must be absolute https URLs of at most {PollOption.ImageUrlMaxLength} characters."];
+                    [$"Images must be uploaded images or absolute https URLs of at most {PollOption.ImageUrlMaxLength} characters."];
                 return;
             }
         }
     }
 
-    internal static bool IsHttpsImageUrl(string value) =>
+    // Accepts an image uploaded to this API (/api/polls/images/{guid}) or an external https link.
+    internal static bool IsAllowedImageUrl(string value) =>
         value.Length <= PollOption.ImageUrlMaxLength &&
-        Uri.TryCreate(value, UriKind.Absolute, out var uri) &&
-        uri.Scheme == Uri.UriSchemeHttps;
+        (IsUploadedImagePath(value) ||
+         (Uri.TryCreate(value, UriKind.Absolute, out var uri) && uri.Scheme == Uri.UriSchemeHttps));
+
+    internal static bool IsUploadedImagePath(string value) =>
+        value.StartsWith(UploadedImage.PathPrefix, StringComparison.Ordinal) &&
+        Guid.TryParseExact(value[UploadedImage.PathPrefix.Length..], "D", out _);
 
     internal static string? NormalizeImageUrl(string?[]? imageUrls, int index) =>
         imageUrls is not null && index < imageUrls.Length && !string.IsNullOrWhiteSpace(imageUrls[index])

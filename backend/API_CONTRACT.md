@@ -35,7 +35,23 @@ an HttpOnly cookie so the creator sees private data (analytics, open-text answer
 
 Optional `optionImages`: one https image link per answer, in answer order; `null` or `""` means
 no image. `MultipleChoice` sends one entry per option, `YesNo` sends `[yesImage, noImage]`.
-`Rating` and `OpenText` do not accept images. Wrong length, non-https or invalid links → `400`.
+`Rating` and `OpenText` do not accept images. Each entry is either an uploaded image path
+(`/api/polls/images/{guid}`, see below) or an external https link. Wrong length or any other
+value → `400`.
+
+### Option image upload — `POST /api/polls/images`
+
+`multipart/form-data` with one field `file`. PNG, JPEG or WebP only (checked from the file's
+bytes, not its name), at most 1 MB. Rate limited to 20 uploads per minute per client (`429`).
+
+| Result | Response |
+|---|---|
+| Stored | `201` `{ "url": "/api/polls/images/3f2c…" }` |
+| Missing file, not an image, over 1 MB | `400` `{ "error": "…" }` |
+| Too many uploads | `429` |
+
+`GET /api/polls/images/{guid}` returns the image bytes with its content type and a long-lived
+`Cache-Control` (images never change), or `404`. React puts the returned `url` in `optionImages`.
 
 ```json
 { "question": "Which logo?", "questionType": "MultipleChoice", "options": ["Blue", "Green"],

@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Plus, Trash2, Clock, MessageSquare, Sparkles, Copy, Check, ArrowRight } from "lucide-react";
+import { Plus, Trash2, Clock, MessageSquare, Sparkles, Copy, Check, ArrowRight, ImagePlus } from "lucide-react";
 import { pollApi } from "../services/api";
 import { saveCreatorSecret } from "../utils/voterIdentity";
 
@@ -23,6 +23,81 @@ const EXPIRY_PRESETS = [
   { value: "10080", label: "7 Days" }
 ];
 
+// Same limits as the API (UploadedImage.MaxBytes and ImageSignature).
+const MAX_IMAGE_BYTES = 1024 * 1024;
+const ACCEPTED_IMAGE_TYPES = ["image/png", "image/jpeg", "image/webp"];
+
+// Lets the creator pick an image file for one answer. The file is uploaded right away and
+// the returned url (/api/polls/images/{id}) is what the poll stores for that answer.
+function ImagePicker({ label, value, onChange, onUploadingChange }) {
+  const [uploading, setUploading] = useState(false);
+  const [uploadError, setUploadError] = useState("");
+
+  const handleFile = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+
+    if (!ACCEPTED_IMAGE_TYPES.includes(file.type)) {
+      setUploadError("Only PNG, JPEG or WebP images.");
+      return;
+    }
+    if (file.size > MAX_IMAGE_BYTES) {
+      setUploadError("Image must be 1 MB or smaller.");
+      return;
+    }
+
+    setUploadError("");
+    setUploading(true);
+    onUploadingChange(1);
+    try {
+      const uploaded = await pollApi.uploadImage(file);
+      onChange(uploaded.url);
+    } catch (err) {
+      setUploadError(err.message || "Could not upload the image.");
+    } finally {
+      setUploading(false);
+      onUploadingChange(-1);
+    }
+  };
+
+  return (
+    <div className="flex flex-wrap items-center gap-3">
+      {value ? (
+        <img
+          src={value}
+          alt=""
+          className="w-12 h-12 object-cover rounded-lg border border-slate-200"
+        />
+      ) : (
+        <div className="w-12 h-12 rounded-lg border border-dashed border-slate-300 flex items-center justify-center text-slate-400">
+          <ImagePlus className="w-5 h-5" />
+        </div>
+      )}
+      <label className="text-xs font-semibold text-indigo-600 hover:text-indigo-700 cursor-pointer">
+        {uploading ? "Uploading..." : value ? "Change image" : `Add image${label ? ` for "${label}"` : ""} (optional)`}
+        <input
+          type="file"
+          accept={ACCEPTED_IMAGE_TYPES.join(",")}
+          className="hidden"
+          disabled={uploading}
+          onChange={handleFile}
+        />
+      </label>
+      {value && !uploading && (
+        <button
+          type="button"
+          onClick={() => onChange("")}
+          className="text-xs text-slate-500 hover:text-rose-600"
+        >
+          Remove
+        </button>
+      )}
+      {uploadError && <span className="text-xs text-rose-600">{uploadError}</span>}
+    </div>
+  );
+}
+
 export default function CreatePollPage() {
   const navigate = useNavigate();
   const [question, setQuestion] = useState("");
@@ -31,6 +106,9 @@ export default function CreatePollPage() {
   // Optional https image link per answer, kept in the same order as the answers.
   const [optionImages, setOptionImages] = useState(["", ""]);
   const [yesNoImages, setYesNoImages] = useState(["", ""]);
+  // Number of image uploads still running; the poll cannot be created until they finish.
+  const [pendingUploads, setPendingUploads] = useState(0);
+  const handleUploadingChange = (delta) => setPendingUploads((count) => count + delta);
   const [expiresInMinutes, setExpiresInMinutes] = useState("");
   const [allowQa, setAllowQa] = useState(QA_AVAILABLE);
   const [submitting, setSubmitting] = useState(false);
@@ -240,13 +318,10 @@ export default function CreatePollPage() {
                       </button>
                     )}
                   </div>
-                  <input
-                    type="url"
-                    maxLength={2048}
-                    placeholder="Image link (optional, https://...)"
+                  <ImagePicker
                     value={optionImages[idx] || ""}
-                    onChange={(e) => handleOptionImageChange(idx, e.target.value)}
-                    className="w-full px-3.5 py-2 rounded-xl border border-slate-200 focus:border-indigo-600 outline-none text-xs text-slate-600"
+                    onChange={(url) => handleOptionImageChange(idx, url)}
+                    onUploadingChange={handleUploadingChange}
                   />
                 </div>
               ))}
@@ -271,14 +346,12 @@ export default function CreatePollPage() {
             </label>
             <div className="space-y-2">
               {["Yes", "No"].map((label, idx) => (
-                <input
+                <ImagePicker
                   key={label}
-                  type="url"
-                  maxLength={2048}
-                  placeholder={`Image link for "${label}" (https://...)`}
+                  label={label}
                   value={yesNoImages[idx]}
-                  onChange={(e) => handleYesNoImageChange(idx, e.target.value)}
-                  className="w-full px-3.5 py-2 rounded-xl border border-slate-200 focus:border-indigo-600 outline-none text-xs text-slate-600"
+                  onChange={(url) => handleYesNoImageChange(idx, url)}
+                  onUploadingChange={handleUploadingChange}
                 />
               ))}
             </div>
@@ -329,10 +402,14 @@ export default function CreatePollPage() {
 
         <button
           type="submit"
-          disabled={submitting}
+          disabled={submitting || pendingUploads > 0}
           className="w-full py-3.5 px-6 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 text-white font-semibold shadow-sm transition"
         >
-          {submitting ? "Creating Poll..." : "Create Poll & Generate Short Link"}
+          {submitting
+            ? "Creating Poll..."
+            : pendingUploads > 0
+              ? "Uploading images..."
+              : "Create Poll & Generate Short Link"}
         </button>
       </form>
     </div>

@@ -1,4 +1,5 @@
 using System.Net;
+using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Cors.Infrastructure;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
@@ -86,6 +87,20 @@ builder.Services.AddOptions<CorsOptions>().Configure<FrontendCompatibility>((opt
     .AllowAnyMethod()
     .WithExposedHeaders("Date")
     .AllowCredentials()));
+// Anyone can upload option images, so limit uploads per client address.
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.AddPolicy(PollImagesController.UploadRateLimitPolicy, context =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 20,
+                Window = TimeSpan.FromMinutes(1),
+                QueueLimit = 0
+            }));
+});
 builder.Services.AddHealthChecks()
     .AddCheck<PollDatabaseHealthCheck>("sql", timeout: TimeSpan.FromSeconds(3));
 
@@ -168,6 +183,7 @@ app.UseWhen(context => context.Request.Path.StartsWithSegments(FrontendPollsCont
 app.UseWhen(context => !FrontendCompatibility.IsCompatibilityRequest(context), remaining => remaining.UseHttpsRedirection());
 
 app.UseAuthorization();
+app.UseRateLimiter();
 
 app.MapControllers();
 app.MapHub<PollResultsHub>(PollResultsHub.Route).AllowAnonymous();

@@ -25,7 +25,34 @@ async function request(path, options = {}) {
   return response.json();
 }
 
+// File uploads send multipart/form-data, so they cannot reuse the JSON request() helper:
+// the browser must set the Content-Type header (with its boundary) itself.
+async function uploadFile(path, file) {
+  const formData = new FormData();
+  formData.append("file", file);
+
+  const response = await fetch(`${API_BASE}${path}`, { method: "POST", body: formData });
+  if (!response.ok) {
+    let errMessage = `Upload failed (${response.status})`;
+    if (response.status === 413) errMessage = "Image is too large (max 1 MB).";
+    if (response.status === 429) errMessage = "Too many uploads. Please wait a minute and try again.";
+    try {
+      const errJson = await response.json();
+      if (errJson?.error) errMessage = errJson.error;
+    } catch {
+      // ignore parse failure
+    }
+    const error = new Error(errMessage);
+    error.status = response.status;
+    throw error;
+  }
+
+  return response.json();
+}
+
 export const pollApi = {
+  uploadImage: (file) => uploadFile("/polls/images", file),
+
   createPoll: (payload) =>
     request("/polls", { method: "POST", body: JSON.stringify(payload) }),
 
