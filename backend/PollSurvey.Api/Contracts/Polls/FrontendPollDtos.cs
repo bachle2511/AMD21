@@ -8,6 +8,8 @@ public sealed class FrontendCreatePollRequest
     public string? Question { get; init; }
     public string? QuestionType { get; init; } = "MultipleChoice";
     public string?[]? Options { get; init; }
+    // Optional https image link per option (MultipleChoice: one per option; YesNo: [yes, no]).
+    public string?[]? OptionImages { get; init; }
     public int? ExpiresInMinutes { get; init; }
     public bool AllowQa { get; init; }
 
@@ -49,7 +51,9 @@ public sealed record FrontendPollDetail(
     DateTime? ClosedAtUtc,
     string? CloseReason,
     bool IsExpired,
-    long TotalVotes);
+    long TotalVotes,
+    // Same order as Options; null entry = no image for that option.
+    IReadOnlyList<string?>? OptionImages = null);
 
 public sealed record FrontendOptionResult(int Index, string Label, long Count, decimal Percentage);
 

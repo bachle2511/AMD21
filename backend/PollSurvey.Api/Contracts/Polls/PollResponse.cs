@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace PollSurvey.Api.Contracts.Polls;
 
 public sealed record PollResponse(
@@ -11,4 +13,7 @@ public sealed record PollResponse(
     DateTime? ClosedAtUtc,
     string? CloseReason);
 
-public sealed record PollOptionResponse(byte OptionNumber, string Label);
+public sealed record PollOptionResponse(
+    byte OptionNumber,
+    string Label,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? ImageUrl = null);

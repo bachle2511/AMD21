@@ -43,7 +43,8 @@ public sealed class PollService(PollSurveyDbContext dbContext, TimeProvider time
                 Options = labels.Select((label, index) => new PollOption
                 {
                     OptionNumber = (byte)(index + 1),
-                    Label = label
+                    Label = label,
+                    ImageUrl = PollValidator.NormalizeImageUrl(request.OptionImageUrls, index)
                 }).ToList()
             };
 
@@ -91,7 +92,7 @@ public sealed class PollService(PollSurveyDbContext dbContext, TimeProvider time
             poll.Question,
             PollQuestionTypes.ToApiValue(poll.QuestionType),
             poll.Options.OrderBy(option => option.OptionNumber)
-                .Select(option => new PollOptionResponse(option.OptionNumber, option.Label))
+                .Select(option => new PollOptionResponse(option.OptionNumber, option.Label, option.ImageUrl))
                 .ToArray(),
             state.Status,
             poll.ExpiresAtUtc,

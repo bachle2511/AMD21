@@ -162,6 +162,15 @@ export default function VotePage() {
                     onChange={() => setSelectedIndex(idx)}
                     className="w-4 h-4 text-indigo-600"
                   />
+                  {poll.optionImages?.[idx] && (
+                    <img
+                      src={poll.optionImages[idx]}
+                      alt={option}
+                      loading="lazy"
+                      referrerPolicy="no-referrer"
+                      className="w-16 h-16 object-cover rounded-lg border border-slate-200 shrink-0"
+                    />
+                  )}
                   <span className="font-medium text-slate-800">{option}</span>
                 </label>
               ))}

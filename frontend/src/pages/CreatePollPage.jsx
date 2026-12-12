@@ -28,6 +28,9 @@ export default function CreatePollPage() {
   const [question, setQuestion] = useState("");
   const [questionType, setQuestionType] = useState("MultipleChoice");
   const [options, setOptions] = useState(["", ""]);
+  // Optional https image link per answer, kept in the same order as the answers.
+  const [optionImages, setOptionImages] = useState(["", ""]);
+  const [yesNoImages, setYesNoImages] = useState(["", ""]);
   const [expiresInMinutes, setExpiresInMinutes] = useState("");
   const [allowQa, setAllowQa] = useState(QA_AVAILABLE);
   const [submitting, setSubmitting] = useState(false);
@@ -39,12 +42,34 @@ export default function CreatePollPage() {
     setOptions((prev) => prev.map((opt, i) => (i === idx ? value : opt)));
   };
 
+  const handleOptionImageChange = (idx, value) => {
+    setOptionImages((prev) => prev.map((url, i) => (i === idx ? value : url)));
+  };
+
+  const handleYesNoImageChange = (idx, value) => {
+    setYesNoImages((prev) => prev.map((url, i) => (i === idx ? value : url)));
+  };
+
   const addOption = () => {
-    if (options.length < 6) setOptions((prev) => [...prev, ""]);
+    if (options.length < 6) {
+      setOptions((prev) => [...prev, ""]);
+      setOptionImages((prev) => [...prev, ""]);
+    }
   };
 
   const removeOption = (idx) => {
-    if (options.length > 2) setOptions((prev) => prev.filter((_, i) => i !== idx));
+    if (options.length > 2) {
+      setOptions((prev) => prev.filter((_, i) => i !== idx));
+      setOptionImages((prev) => prev.filter((_, i) => i !== idx));
+    }
+  };
+
+  // Send image links only when at least one is filled in; empty boxes become null.
+  const buildOptionImages = () => {
+    const images =
+      questionType === "MultipleChoice" ? optionImages : questionType === "YesNo" ? yesNoImages : [];
+    const cleaned = images.map((url) => url.trim() || null);
+    return cleaned.some(Boolean) ? cleaned : undefined;
   };
 
   const handleSubmit = async (e) => {
@@ -57,6 +82,7 @@ export default function CreatePollPage() {
         question,
         questionType,
         options: questionType === "MultipleChoice" ? options : undefined,
+        optionImages: buildOptionImages(),
         expiresInMinutes: expiresInMinutes ? Number(expiresInMinutes) : null,
         allowQa
       };
@@ -192,26 +218,36 @@ export default function CreatePollPage() {
             </div>
             <div className="space-y-2.5">
               {options.map((opt, idx) => (
-                <div key={idx} className="flex items-center gap-2">
+                <div key={idx} className="space-y-1.5">
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="text"
+                      required
+                      maxLength={100}
+                      placeholder={`Option ${idx + 1}`}
+                      value={opt}
+                      onChange={(e) => handleOptionChange(idx, e.target.value)}
+                      className="flex-1 px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-indigo-600 focus:ring-2 focus:ring-indigo-100 outline-none text-sm"
+                    />
+                    {options.length > 2 && (
+                      <button
+                        type="button"
+                        onClick={() => removeOption(idx)}
+                        className="p-2.5 text-slate-400 hover:text-rose-600 rounded-xl hover:bg-rose-50 transition"
+                        title="Remove option"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    )}
+                  </div>
                   <input
-                    type="text"
-                    required
-                    maxLength={150}
-                    placeholder={`Option ${idx + 1}`}
-                    value={opt}
-                    onChange={(e) => handleOptionChange(idx, e.target.value)}
-                    className="flex-1 px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-indigo-600 focus:ring-2 focus:ring-indigo-100 outline-none text-sm"
+                    type="url"
+                    maxLength={2048}
+                    placeholder="Image link (optional, https://...)"
+                    value={optionImages[idx] || ""}
+                    onChange={(e) => handleOptionImageChange(idx, e.target.value)}
+                    className="w-full px-3.5 py-2 rounded-xl border border-slate-200 focus:border-indigo-600 outline-none text-xs text-slate-600"
                   />
-                  {options.length > 2 && (
-                    <button
-                      type="button"
-                      onClick={() => removeOption(idx)}
-                      className="p-2.5 text-slate-400 hover:text-rose-600 rounded-xl hover:bg-rose-50 transition"
-                      title="Remove option"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
-                  )}
                 </div>
               ))}
             </div>
@@ -225,6 +261,27 @@ export default function CreatePollPage() {
                 Add another option
               </button>
             )}
+          </div>
+        )}
+
+        {questionType === "YesNo" && (
+          <div>
+            <label className="block text-sm font-semibold text-slate-800 mb-2">
+              Answer Images (optional)
+            </label>
+            <div className="space-y-2">
+              {["Yes", "No"].map((label, idx) => (
+                <input
+                  key={label}
+                  type="url"
+                  maxLength={2048}
+                  placeholder={`Image link for "${label}" (https://...)`}
+                  value={yesNoImages[idx]}
+                  onChange={(e) => handleYesNoImageChange(idx, e.target.value)}
+                  className="w-full px-3.5 py-2 rounded-xl border border-slate-200 focus:border-indigo-600 outline-none text-xs text-slate-600"
+                />
+              ))}
+            </div>
           </div>
         )}
 

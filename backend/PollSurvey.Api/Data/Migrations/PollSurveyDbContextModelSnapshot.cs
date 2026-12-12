@@ -141,6 +141,10 @@ namespace PollSurvey.Api.Data.Migrations
                     b.Property<byte>("OptionNumber")
                         .HasColumnType("tinyint");
 
+                    b.Property<string>("ImageUrl")
+                        .HasMaxLength(2048)
+                        .HasColumnType("nvarchar(2048)");
+
                     b.Property<string>("Label")
                         .IsRequired()
                         .HasMaxLength(100)

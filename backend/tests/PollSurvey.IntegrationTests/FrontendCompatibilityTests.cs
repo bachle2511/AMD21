@@ -239,6 +239,72 @@ public sealed class FrontendCompatibilityTests(FrontendCompatibilityApiFactory f
         Assert.Equal(1, trend.EnumerateArray().Sum(point => point.GetProperty("votes").GetInt64()));
     }
 
+    [Fact]
+    public async Task OptionImagesAreStoredAndReturnedInOptionOrder()
+    {
+        using var creator = factory.NewSession();
+        using var createdResponse = await creator.PostAsJsonAsync("/api/polls", new
+        {
+            question = "Which logo do you prefer?",
+            questionType = "MultipleChoice",
+            options = new[] { "Blue", "Green" },
+            optionImages = new string?[] { "https://example.com/blue.png", null },
+            expiresInMinutes = (int?)null,
+            allowQa = false
+        });
+        Assert.Equal(HttpStatusCode.Created, createdResponse.StatusCode);
+        var code = (await ReadAsync(createdResponse)).GetProperty("code").GetString()!;
+
+        using var detailResponse = await creator.GetAsync($"/api/polls/{code}");
+        Assert.Equal(HttpStatusCode.OK, detailResponse.StatusCode);
+        var images = (await ReadAsync(detailResponse)).GetProperty("optionImages");
+        Assert.Equal(2, images.GetArrayLength());
+        Assert.Equal("https://example.com/blue.png", images[0].GetString());
+        Assert.Equal(JsonValueKind.Null, images[1].ValueKind);
+    }
+
+    [Fact]
+    public async Task YesNoPollAcceptsOneImagePerFixedOption()
+    {
+        using var creator = factory.NewSession();
+        using var createdResponse = await creator.PostAsJsonAsync("/api/polls", new
+        {
+            question = "Should we add dark mode?",
+            questionType = "YesNo",
+            optionImages = new[] { "https://example.com/yes.png", "https://example.com/no.png" },
+            expiresInMinutes = (int?)null,
+            allowQa = false
+        });
+        Assert.Equal(HttpStatusCode.Created, createdResponse.StatusCode);
+        var code = (await ReadAsync(createdResponse)).GetProperty("code").GetString()!;
+
+        using var detailResponse = await creator.GetAsync($"/api/polls/{code}");
+        var detail = await ReadAsync(detailResponse);
+        Assert.Equal("Yes", detail.GetProperty("options")[0].GetString());
+        Assert.Equal("https://example.com/yes.png", detail.GetProperty("optionImages")[0].GetString());
+        Assert.Equal("https://example.com/no.png", detail.GetProperty("optionImages")[1].GetString());
+    }
+
+    [Theory]
+    [InlineData("MultipleChoice", "http://example.com/a.png")]
+    [InlineData("MultipleChoice", "not-a-link")]
+    [InlineData("Rating", "https://example.com/a.png")]
+    public async Task InvalidOptionImagesAreRejected(string questionType, string imageUrl)
+    {
+        using var creator = factory.NewSession();
+        var isChoice = questionType == "MultipleChoice";
+        using var response = await creator.PostAsJsonAsync("/api/polls", new
+        {
+            question = "Pick one",
+            questionType,
+            options = isChoice ? new[] { "A", "B" } : null,
+            optionImages = isChoice ? new[] { imageUrl, imageUrl } : new[] { imageUrl },
+            expiresInMinutes = (int?)null,
+            allowQa = false
+        });
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
     private static Task<JsonElement> ReadAsync(HttpResponseMessage response) =>
         response.Content.ReadFromJsonAsync<JsonElement>();
 }

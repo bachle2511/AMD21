@@ -17,6 +17,7 @@ internal sealed class PollOptionConfiguration : IEntityTypeConfiguration<PollOpt
 
         builder.HasKey(option => new { option.PollId, option.OptionNumber });
         builder.Property(option => option.Label).IsRequired().HasMaxLength(PollOption.LabelMaxLength);
+        builder.Property(option => option.ImageUrl).HasMaxLength(PollOption.ImageUrlMaxLength);
         builder.HasOne(option => option.Poll)
             .WithMany(poll => poll.Options)
             .HasForeignKey(option => option.PollId)
