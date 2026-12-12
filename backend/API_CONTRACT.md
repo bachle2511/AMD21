@@ -33,16 +33,26 @@ The cookie-based canonical API under `/polls` is documented separately in
 The creator secret is returned once; React stores it in `localStorage` and the API also sets
 an HttpOnly cookie so the creator sees private data (analytics, open-text answers).
 
+Optional `optionImages`: one https image link per answer, in answer order; `null` or `""` means
+no image. `MultipleChoice` sends one entry per option, `YesNo` sends `[yesImage, noImage]`.
+`Rating` and `OpenText` do not accept images. Wrong length, non-https or invalid links → `400`.
+
+```json
+{ "question": "Which logo?", "questionType": "MultipleChoice", "options": ["Blue", "Green"],
+  "optionImages": ["https://example.com/blue.png", null] }
+```
+
 ### Poll detail — `GET /api/polls/{code}`
 
 ```json
 { "code": "7K3M9Q2B", "question": "Which feature first?", "status": "Open",
   "options": ["Alpha", "Beta"], "questionType": "MultipleChoice",
   "expiresAt": null, "closedAtUtc": null, "closeReason": null, "isExpired": false,
-  "totalVotes": 0 }
+  "totalVotes": 0, "optionImages": [null, null] }
 ```
 
 `options` is an array of **plain strings** ordered by index (React renders `{option}` directly).
+`optionImages` has the same order as `options`; each entry is an https link or `null`.
 
 ### Vote
 

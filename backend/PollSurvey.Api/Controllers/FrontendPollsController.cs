@@ -56,12 +56,17 @@ public sealed class FrontendPollsController(
             Question = request.Question,
             QuestionType = backendQuestionType,
             Options = request.Options,
+            OptionImageUrls = request.OptionImages,
             ExpiresAtUtc = expiresAt
         };
         var utcNow = timeProvider.GetUtcNow().UtcDateTime;
-        if (PollValidator.Validate(canonicalRequest, utcNow).Count > 0)
+        var validationErrors = PollValidator.Validate(canonicalRequest, utcNow);
+        if (validationErrors.Count > 0)
         {
-            return Error(StatusCodes.Status400BadRequest, "Câu hỏi hoặc lựa chọn không hợp lệ.");
+            var message = validationErrors.Count == 1 && validationErrors.ContainsKey("optionImageUrls")
+                ? "Link ảnh không hợp lệ: chỉ nhận link https, mỗi đáp án tối đa một link."
+                : "Câu hỏi hoặc lựa chọn không hợp lệ.";
+            return Error(StatusCodes.Status400BadRequest, message);
         }
 
         var (poll, credential) = await polls.CreateAsync(canonicalRequest, utcNow, cancellationToken);
@@ -110,7 +115,8 @@ public sealed class FrontendPollsController(
             poll.ClosedAtUtc,
             poll.CloseReason,
             isExpired,
-            totalVotes));
+            totalVotes,
+            poll.Options.OrderBy(option => option.OptionNumber).Select(option => option.ImageUrl).ToArray()));
     }
 
     [HttpPost("{code}/vote")]

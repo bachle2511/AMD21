@@ -41,6 +41,9 @@ public static class PollValidator
                 errors["options"] = ["Options may only be provided for singleChoice polls."];
             }
 
+            ValidateOptionImages(request.OptionImageUrls,
+                questionType == PollQuestionType.YesNo ? PollQuestionTypes.GetFixedOptionLabels(questionType).Count : 0,
+                errors);
             return errors;
         }
 
@@ -67,8 +70,51 @@ public static class PollValidator
             }
         }
 
+        ValidateOptionImages(request.OptionImageUrls, request.Options.Length, errors);
         return errors;
     }
+
+    // Image links are optional. When sent, there must be exactly one entry per option
+    // (null or empty = no image) and every link must be an absolute https URL.
+    private static void ValidateOptionImages(string?[]? imageUrls, int optionCount, Dictionary<string, string[]> errors)
+    {
+        if (imageUrls is null)
+        {
+            return;
+        }
+
+        if (optionCount == 0)
+        {
+            errors["optionImageUrls"] = ["Image links are only supported for singleChoice and yesNo polls."];
+            return;
+        }
+
+        if (imageUrls.Length != optionCount)
+        {
+            errors["optionImageUrls"] = ["Provide one image link (or null) for each option."];
+            return;
+        }
+
+        foreach (var imageUrl in imageUrls)
+        {
+            if (!string.IsNullOrWhiteSpace(imageUrl) && !IsHttpsImageUrl(imageUrl.Trim()))
+            {
+                errors["optionImageUrls"] =
+                    [$"Image links must be absolute https URLs of at most {PollOption.ImageUrlMaxLength} characters."];
+                return;
+            }
+        }
+    }
+
+    internal static bool IsHttpsImageUrl(string value) =>
+        value.Length <= PollOption.ImageUrlMaxLength &&
+        Uri.TryCreate(value, UriKind.Absolute, out var uri) &&
+        uri.Scheme == Uri.UriSchemeHttps;
+
+    internal static string? NormalizeImageUrl(string?[]? imageUrls, int index) =>
+        imageUrls is not null && index < imageUrls.Length && !string.IsNullOrWhiteSpace(imageUrls[index])
+            ? imageUrls[index]!.Trim()
+            : null;
 
     internal static DateTime? NormalizeExpiryUtc(DateTimeOffset? expiry) => expiry is DateTimeOffset timestamp
         ? PollLifecycle.TruncateToMilliseconds(timestamp.UtcDateTime)

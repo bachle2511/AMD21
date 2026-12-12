@@ -50,6 +50,21 @@ export default function ResultsPage() {
   const [copied, setCopied] = useState(false);
   const [qaInput, setQaInput] = useState("");
   const [creatorSecret, setCreatorSecret] = useState(() => getCreatorSecret(code));
+  const [optionImages, setOptionImages] = useState([]);
+
+  // Image links live on the poll detail, so load them once next to the results.
+  useEffect(() => {
+    let active = true;
+    pollApi
+      .getPoll(code)
+      .then((poll) => {
+        if (active) setOptionImages(poll.optionImages || []);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [code]);
 
   useEffect(() => {
     let mounted = true;
@@ -321,7 +336,18 @@ export default function ResultsPage() {
                 {results.optionResults.map((opt) => (
                   <div key={opt.index} className="space-y-1.5">
                     <div className="flex items-center justify-between text-sm">
-                      <span className="font-semibold text-slate-800">{opt.label}</span>
+                      <span className="font-semibold text-slate-800 flex items-center gap-2">
+                        {optionImages[opt.index] && (
+                          <img
+                            src={optionImages[opt.index]}
+                            alt=""
+                            loading="lazy"
+                            referrerPolicy="no-referrer"
+                            className="w-8 h-8 object-cover rounded border border-slate-200"
+                          />
+                        )}
+                        {opt.label}
+                      </span>
                       <span className="font-mono text-slate-600">
                         {opt.count} ({opt.percentage}%)
                       </span>
