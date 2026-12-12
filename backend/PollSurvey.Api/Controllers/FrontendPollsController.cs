@@ -64,7 +64,7 @@ public sealed class FrontendPollsController(
         if (validationErrors.Count > 0)
         {
             var message = validationErrors.Count == 1 && validationErrors.ContainsKey("optionImageUrls")
-                ? "Ảnh không hợp lệ: chỉ nhận ảnh đã tải lên hoặc link https, mỗi đáp án tối đa một ảnh."
+                ? "Ảnh không hợp lệ: chỉ nhận ảnh đã tải lên, mỗi đáp án tối đa một ảnh."
                 : "Câu hỏi hoặc lựa chọn không hợp lệ.";
             return Error(StatusCodes.Status400BadRequest, message);
         }

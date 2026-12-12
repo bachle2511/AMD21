@@ -33,11 +33,11 @@ The cookie-based canonical API under `/polls` is documented separately in
 The creator secret is returned once; React stores it in `localStorage` and the API also sets
 an HttpOnly cookie so the creator sees private data (analytics, open-text answers).
 
-Optional `optionImages`: one https image link per answer, in answer order; `null` or `""` means
+Optional `optionImages`: one uploaded image path per answer, in answer order; `null` or `""` means
 no image. `MultipleChoice` sends one entry per option, `YesNo` sends `[yesImage, noImage]`.
-`Rating` and `OpenText` do not accept images. Each entry is either an uploaded image path
-(`/api/polls/images/{guid}`, see below) or an external https link. Wrong length or any other
-value → `400`.
+`Rating` and `OpenText` do not accept images. Each entry must be a path returned by the upload
+endpoint (`/api/polls/images/{guid}`, see below); external links are refused. Wrong length or any
+other value → `400`.
 
 ### Option image upload — `POST /api/polls/images`
 
@@ -55,7 +55,7 @@ bytes, not its name), at most 1 MB. Rate limited to 20 uploads per minute per cl
 
 ```json
 { "question": "Which logo?", "questionType": "MultipleChoice", "options": ["Blue", "Green"],
-  "optionImages": ["https://example.com/blue.png", null] }
+  "optionImages": ["/api/polls/images/3f2c9a4e-0b7d-4c1e-9a55-1d2e3f4a5b6c", null] }
 ```
 
 ### Poll detail — `GET /api/polls/{code}`
@@ -68,7 +68,7 @@ bytes, not its name), at most 1 MB. Rate limited to 20 uploads per minute per cl
 ```
 
 `options` is an array of **plain strings** ordered by index (React renders `{option}` directly).
-`optionImages` has the same order as `options`; each entry is an https link or `null`.
+`optionImages` has the same order as `options`; each entry is an uploaded image path or `null`.
 
 ### Vote
 

@@ -74,8 +74,8 @@ public static class PollValidator
         return errors;
     }
 
-    // Image links are optional. When sent, there must be exactly one entry per option
-    // (null or empty = no image) and every link must be an absolute https URL.
+    // Images are optional. When sent, there must be exactly one entry per option
+    // (null or empty = no image) and every entry must be an image uploaded to this API.
     private static void ValidateOptionImages(string?[]? imageUrls, int optionCount, Dictionary<string, string[]> errors)
     {
         if (imageUrls is null)
@@ -97,21 +97,16 @@ public static class PollValidator
 
         foreach (var imageUrl in imageUrls)
         {
-            if (!string.IsNullOrWhiteSpace(imageUrl) && !IsAllowedImageUrl(imageUrl.Trim()))
+            if (!string.IsNullOrWhiteSpace(imageUrl) && !IsUploadedImagePath(imageUrl.Trim()))
             {
-                errors["optionImageUrls"] =
-                    [$"Images must be uploaded images or absolute https URLs of at most {PollOption.ImageUrlMaxLength} characters."];
+                errors["optionImageUrls"] = ["Images must be uploaded through POST /api/polls/images first."];
                 return;
             }
         }
     }
 
-    // Accepts an image uploaded to this API (/api/polls/images/{guid}) or an external https link.
-    internal static bool IsAllowedImageUrl(string value) =>
-        value.Length <= PollOption.ImageUrlMaxLength &&
-        (IsUploadedImagePath(value) ||
-         (Uri.TryCreate(value, UriKind.Absolute, out var uri) && uri.Scheme == Uri.UriSchemeHttps));
-
+    // Only images uploaded to this API are accepted: /api/polls/images/{guid}.
+    // External links are refused so the app never loads pictures from unknown sites.
     internal static bool IsUploadedImagePath(string value) =>
         value.StartsWith(UploadedImage.PathPrefix, StringComparison.Ordinal) &&
         Guid.TryParseExact(value[UploadedImage.PathPrefix.Length..], "D", out _);

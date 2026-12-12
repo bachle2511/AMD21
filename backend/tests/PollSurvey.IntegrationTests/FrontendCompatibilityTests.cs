@@ -243,12 +243,13 @@ public sealed class FrontendCompatibilityTests(FrontendCompatibilityApiFactory f
     public async Task OptionImagesAreStoredAndReturnedInOptionOrder()
     {
         using var creator = factory.NewSession();
+        var blueImage = await TestImages.UploadPngAsync(creator);
         using var createdResponse = await creator.PostAsJsonAsync("/api/polls", new
         {
             question = "Which logo do you prefer?",
             questionType = "MultipleChoice",
             options = new[] { "Blue", "Green" },
-            optionImages = new string?[] { "https://example.com/blue.png", null },
+            optionImages = new string?[] { blueImage, null },
             expiresInMinutes = (int?)null,
             allowQa = false
         });
@@ -259,7 +260,7 @@ public sealed class FrontendCompatibilityTests(FrontendCompatibilityApiFactory f
         Assert.Equal(HttpStatusCode.OK, detailResponse.StatusCode);
         var images = (await ReadAsync(detailResponse)).GetProperty("optionImages");
         Assert.Equal(2, images.GetArrayLength());
-        Assert.Equal("https://example.com/blue.png", images[0].GetString());
+        Assert.Equal(blueImage, images[0].GetString());
         Assert.Equal(JsonValueKind.Null, images[1].ValueKind);
     }
 
@@ -267,11 +268,13 @@ public sealed class FrontendCompatibilityTests(FrontendCompatibilityApiFactory f
     public async Task YesNoPollAcceptsOneImagePerFixedOption()
     {
         using var creator = factory.NewSession();
+        var yesImage = await TestImages.UploadPngAsync(creator);
+        var noImage = await TestImages.UploadPngAsync(creator);
         using var createdResponse = await creator.PostAsJsonAsync("/api/polls", new
         {
             question = "Should we add dark mode?",
             questionType = "YesNo",
-            optionImages = new[] { "https://example.com/yes.png", "https://example.com/no.png" },
+            optionImages = new[] { yesImage, noImage },
             expiresInMinutes = (int?)null,
             allowQa = false
         });
@@ -281,14 +284,16 @@ public sealed class FrontendCompatibilityTests(FrontendCompatibilityApiFactory f
         using var detailResponse = await creator.GetAsync($"/api/polls/{code}");
         var detail = await ReadAsync(detailResponse);
         Assert.Equal("Yes", detail.GetProperty("options")[0].GetString());
-        Assert.Equal("https://example.com/yes.png", detail.GetProperty("optionImages")[0].GetString());
-        Assert.Equal("https://example.com/no.png", detail.GetProperty("optionImages")[1].GetString());
+        Assert.Equal(yesImage, detail.GetProperty("optionImages")[0].GetString());
+        Assert.Equal(noImage, detail.GetProperty("optionImages")[1].GetString());
     }
 
     [Theory]
+    [InlineData("MultipleChoice", "https://example.com/a.png")]
     [InlineData("MultipleChoice", "http://example.com/a.png")]
     [InlineData("MultipleChoice", "not-a-link")]
-    [InlineData("Rating", "https://example.com/a.png")]
+    [InlineData("MultipleChoice", "/api/polls/images/not-a-guid")]
+    [InlineData("Rating", "/api/polls/images/00000000-0000-0000-0000-000000000000")]
     public async Task InvalidOptionImagesAreRejected(string questionType, string imageUrl)
     {
         using var creator = factory.NewSession();

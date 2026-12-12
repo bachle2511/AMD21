@@ -6,12 +6,37 @@ using Xunit;
 
 namespace PollSurvey.IntegrationTests;
 
+// Shared by the upload tests and the poll tests that attach uploaded images to options.
+internal static class TestImages
+{
+    // A valid 1x1 PNG.
+    public static readonly byte[] TinyPng = Convert.FromBase64String(
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==");
+
+    public static async Task<HttpResponseMessage> UploadAsync(
+        HttpClient client, byte[] bytes, string fileName, string contentType)
+    {
+        using var form = new MultipartFormDataContent();
+        var file = new ByteArrayContent(bytes);
+        file.Headers.ContentType = new MediaTypeHeaderValue(contentType);
+        form.Add(file, "file", fileName);
+        return await client.PostAsync("/api/polls/images", form);
+    }
+
+    // Uploads the sample PNG and returns the image path the API gives back.
+    public static async Task<string> UploadPngAsync(HttpClient client)
+    {
+        using var response = await UploadAsync(client, TinyPng, "option.png", "image/png");
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        var body = await response.Content.ReadFromJsonAsync<JsonElement>();
+        return body.GetProperty("url").GetString()!;
+    }
+}
+
 public sealed class ImageUploadTests(FrontendCompatibilityApiFactory factory)
     : IClassFixture<FrontendCompatibilityApiFactory>
 {
-    // A valid 1x1 PNG.
-    private static readonly byte[] TinyPng = Convert.FromBase64String(
-        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==");
+    private static readonly byte[] TinyPng = TestImages.TinyPng;
 
     [Fact]
     public async Task UploadedImageCanBeDownloadedAndUsedByAPoll()
@@ -72,15 +97,9 @@ public sealed class ImageUploadTests(FrontendCompatibilityApiFactory factory)
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }
 
-    private static async Task<HttpResponseMessage> UploadAsync(
-        HttpClient client, byte[] bytes, string fileName, string contentType)
-    {
-        using var form = new MultipartFormDataContent();
-        var file = new ByteArrayContent(bytes);
-        file.Headers.ContentType = new MediaTypeHeaderValue(contentType);
-        form.Add(file, "file", fileName);
-        return await client.PostAsync("/api/polls/images", form);
-    }
+    private static Task<HttpResponseMessage> UploadAsync(
+        HttpClient client, byte[] bytes, string fileName, string contentType) =>
+        TestImages.UploadAsync(client, bytes, fileName, contentType);
 
     private static Task<JsonElement> ReadAsync(HttpResponseMessage response) =>
         response.Content.ReadFromJsonAsync<JsonElement>();
