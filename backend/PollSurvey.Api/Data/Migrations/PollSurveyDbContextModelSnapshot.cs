@@ -160,6 +160,33 @@ namespace PollSurvey.Api.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("PollSurvey.Api.Domain.UploadedImage", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("ContentType")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(32)");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasPrecision(3)
+                        .HasColumnType("datetime2(3)");
+
+                    b.Property<byte[]>("Data")
+                        .IsRequired()
+                        .HasColumnType("varbinary(max)");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("UploadedImages", "dbo", t =>
+                        {
+                            t.HasCheckConstraint("CK_UploadedImages_Data", "DATALENGTH([Data]) BETWEEN 1 AND 1048576");
+                        });
+                });
+
             modelBuilder.Entity("PollSurvey.Api.Domain.Vote", b =>
                 {
                     b.Property<long>("Id")

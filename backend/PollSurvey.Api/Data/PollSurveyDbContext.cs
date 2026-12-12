@@ -13,6 +13,7 @@ public sealed class PollSurveyDbContext(DbContextOptions<PollSurveyDbContext> op
     public DbSet<PollOption> PollOptions => Set<PollOption>();
     public DbSet<Vote> Votes => Set<Vote>();
     public DbSet<OpenTextResponse> OpenTextResponses => Set<OpenTextResponse>();
+    public DbSet<UploadedImage> UploadedImages => Set<UploadedImage>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {
@@ -28,6 +29,7 @@ public sealed class PollSurveyDbContext(DbContextOptions<PollSurveyDbContext> op
         modelBuilder.ApplyConfiguration(new PollOptionConfiguration());
         modelBuilder.ApplyConfiguration(new VoteConfiguration());
         modelBuilder.ApplyConfiguration(new OpenTextResponseConfiguration());
+        modelBuilder.ApplyConfiguration(new UploadedImageConfiguration());
     }
 
     // SQL Server datetime2 stores the value but discards DateTime.Kind.
